@@ -1,0 +1,17 @@
+{
+  "item.restraints.handcuffs": "Наручники",
+  "item.restraints.handcuff_key": "Ключ от наручников",
+  "item.restraints.tape": "Скотч",
+  "item.restraints.bag": "Мешок",
+  "item.restraints.shackles": "Кандалы с ядром",
+  "restraints.revive": "Поднять игрока",
+  "restraints.reviving": "Поднятие: %s%%",
+  "restraints.minigame": "Наручники",
+  "restraints.stage0": "Зафиксируйте левую руку",
+  "restraints.stage1": "Зафиксируйте правую руку",
+  "restraints.stage2": "Защёлкните наручники",
+  "restraints.hint": "Пробел или ЛКМ в зелёной зоне",
+  "restraints.wrong_key": "Этот ключ не подходит",
+  "restraints.key_for": "Привязан к игроку: %s",
+  "restraints.search": "Обыск: %s"
+}
