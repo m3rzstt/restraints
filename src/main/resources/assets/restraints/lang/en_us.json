@@ -13,5 +13,6 @@
   "restraints.hint": "Space or LMB in the green zone",
   "restraints.wrong_key": "This key does not fit",
   "restraints.key_for": "Bound to: %s",
-  "restraints.search": "Searching: %s"
+  "restraints.search": "Searching: %s",
+  "itemGroup.restraints.items": "Restraints"
 }

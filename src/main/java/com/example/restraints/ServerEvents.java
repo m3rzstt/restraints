@@ -79,6 +79,7 @@ public final class ServerEvents {
         else if (player.getForcedPose() == Pose.SWIMMING) player.setForcedPose(null);
         if (!(player instanceof ServerPlayer p)) return;
 
+        Interactions.trySelfRelease(p);
         lock(p.getAttribute(Attributes.JUMP_STRENGTH), downed);
 
         if (downed) p.setSprinting(false);

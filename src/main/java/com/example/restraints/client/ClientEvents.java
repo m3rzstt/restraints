@@ -3,16 +3,15 @@ package com.example.restraints.client;
 import com.example.restraints.Restraints;
 import com.example.restraints.State;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -91,21 +90,17 @@ public final class ClientEvents {
         Vec3 cam = e.getCamera().getPosition();
         PoseStack pose = e.getPoseStack();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer line = buffers.getBuffer(RenderType.lines());
         State.CLIENT_LEASH.forEach((victimId, holderId) -> {
             Player v = mc.level.getPlayerByUUID(victimId), h = mc.level.getPlayerByUUID(holderId);
             if (v == null || h == null) return;
             double height = State.has(v, State.DOWNED) ? 0.3 : 0.8;
             Vec3 a = v.getPosition(pt).add(0, height, 0).subtract(cam);
             Vec3 b = h.getPosition(pt).add(0, 0.9, 0).subtract(cam);
-            Vec3 n = b.subtract(a).normalize();
-            for (Vec3 point : new Vec3[]{a, b}) {
-                line.addVertex(pose.last(), (float) point.x, (float) point.y, (float) point.z)
-                        .setColor(110, 75, 40, 255)
-                        .setNormal(pose.last(), (float) n.x, (float) n.y, (float) n.z);
-            }
+            Models.chain(pose, buffers, 15728880,
+                    new Vector3f((float) a.x, (float) a.y, (float) a.z),
+                    new Vector3f((float) b.x, (float) b.y, (float) b.z), Models.ROPE);
         });
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch();
         Trailing.render(mc, pose, buffers, cam, pt);
     }
 

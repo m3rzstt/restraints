@@ -13,5 +13,6 @@
   "restraints.hint": "Пробел или ЛКМ в зелёной зоне",
   "restraints.wrong_key": "Этот ключ не подходит",
   "restraints.key_for": "Привязан к игроку: %s",
-  "restraints.search": "Обыск: %s"
+  "restraints.search": "Обыск: %s",
+  "itemGroup.restraints.items": "Средства удержания"
 }

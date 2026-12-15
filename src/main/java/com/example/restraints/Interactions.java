@@ -166,6 +166,23 @@ public final class Interactions {
         held.shrink(1);
         State.set(target, State.CUFFED, true);
         ItemHandlerHelper.giveItemToPlayer(actor, keyFor(target));
+        // Leave a personal escape key at the restrained player's feet to be picked up.
+        target.spawnAtLocation(keyFor(target));
+    }
+
+
+    /** A personal key picked up by its owner releases every restraint at once. */
+    static void trySelfRelease(ServerPlayer player) {
+        if (!State.has(player, State.CUFFED)) return;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.is(Restraints.KEY.get()) && player.getUUID().equals(boundTo(stack))) {
+                stack.shrink(1);
+                uncuff(player, player);
+                player.getInventory().setChanged();
+                return;
+            }
+        }
     }
 
     static void tickRevive(ServerPlayer actor) {
