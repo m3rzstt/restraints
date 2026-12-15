@@ -35,6 +35,11 @@ public final class State {
         return (flags(e) & flag) != 0;
     }
 
+    /** A prisoner may still dig, and nothing else. */
+    public static boolean mayMine(LivingEntity e) {
+        return has(e, CUFFED) && !has(e, DOWNED);
+    }
+
     public static boolean restrained(LivingEntity e) {
         return has(e, DOWNED | CUFFED);
     }

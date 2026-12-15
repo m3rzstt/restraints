@@ -33,19 +33,20 @@ public final class Net {
         @Override public Type<Sync> type() { return TYPE; }
     }
 
-    public record OpenCuff(UUID target, boolean self) implements CustomPacketPayload {
+    public record OpenCuff(UUID target, int mode) implements CustomPacketPayload {
         public static final Type<OpenCuff> TYPE = Net.type("open_cuff");
         public static final StreamCodec<ByteBuf, OpenCuff> CODEC =
                 StreamCodec.composite(
-                UUIDUtil.STREAM_CODEC, OpenCuff::target, ByteBufCodecs.BOOL, OpenCuff::self, OpenCuff::new);
+                UUIDUtil.STREAM_CODEC, OpenCuff::target, ByteBufCodecs.VAR_INT, OpenCuff::mode, OpenCuff::new);
         @Override public Type<OpenCuff> type() { return TYPE; }
     }
 
-    public record CuffResult(UUID target, boolean success) implements CustomPacketPayload {
+    /** outcome: 0 cancelled, 1 success, 2 lockpick broke */
+    public record CuffResult(UUID target, int outcome) implements CustomPacketPayload {
         public static final Type<CuffResult> TYPE = Net.type("cuff_result");
         public static final StreamCodec<ByteBuf, CuffResult> CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC, CuffResult::target,
-                ByteBufCodecs.BOOL, CuffResult::success,
+                ByteBufCodecs.VAR_INT, CuffResult::outcome,
                 CuffResult::new);
         @Override public Type<CuffResult> type() { return TYPE; }
     }

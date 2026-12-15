@@ -117,8 +117,6 @@ public final class ServerEvents {
         boolean downed = State.has(v, State.DOWNED);
         lock(v.getAttribute(Attributes.MOVEMENT_SPEED), downed);
         if (downed) v.getNavigation().stop();
-        // Captives cannot reach a workstation, so their goods refill every five minutes.
-        if (State.has(v, State.CUFFED) && v.tickCount % 6000 == 0) v.restock();
         body(v);
     }
 
@@ -145,15 +143,19 @@ public final class ServerEvents {
         }
     }
 
-    /** A cuffed player cannot open the inventory, so their own key moves into the selected slot. */
+    private static boolean isTool(ServerPlayer p, ItemStack stack) {
+        return p.getUUID().equals(Interactions.boundTo(stack)) || stack.is(Restraints.LOCKPICK.get());
+    }
+
+    /** A cuffed player cannot open the inventory, so their own key or a lockpick moves into the selected slot. */
     private static void keyToHand(ServerPlayer p) {
         Inventory inv = p.getInventory();
         for (int i = 0; i < 9; i++) {
-            if (p.getUUID().equals(Interactions.boundTo(inv.getItem(i)))) return;
+            if (isTool(p, inv.getItem(i))) return;
         }
         for (int i = 9; i < 36; i++) {
             ItemStack stack = inv.getItem(i);
-            if (p.getUUID().equals(Interactions.boundTo(stack))) {
+            if (isTool(p, stack)) {
                 inv.setItem(i, inv.getItem(inv.selected));
                 inv.setItem(inv.selected, stack);
                 return;
@@ -195,7 +197,9 @@ public final class ServerEvents {
     @SubscribeEvent
     static void useBlock(PlayerInteractEvent.RightClickBlock e) {
         if (State.restrained(e.getEntity())) {
-            e.setCancellationResult(InteractionResult.FAIL);
+            // PASS lets a cuffed player still eat the food in hand.
+            e.setCancellationResult(Interactions.canSelfEat(e.getEntity(), e.getItemStack())
+                    ? InteractionResult.PASS : InteractionResult.FAIL);
             e.setCanceled(true);
         } else if (e.getHand() == InteractionHand.MAIN_HAND && Leads.fence(e.getEntity(), e.getPos())) {
             e.setCancellationResult(InteractionResult.SUCCESS);
@@ -205,7 +209,7 @@ public final class ServerEvents {
 
     @SubscribeEvent
     static void useItem(PlayerInteractEvent.RightClickItem e) {
-        if (State.restrained(e.getEntity())) {
+        if (State.restrained(e.getEntity()) && !Interactions.canSelfEat(e.getEntity(), e.getItemStack())) {
             e.setCancellationResult(InteractionResult.FAIL);
             e.setCanceled(true);
         }
@@ -213,7 +217,7 @@ public final class ServerEvents {
 
     @SubscribeEvent
     static void hitBlock(PlayerInteractEvent.LeftClickBlock e) {
-        if (State.restrained(e.getEntity())) e.setCanceled(true);
+        if (State.restrained(e.getEntity()) && !State.mayMine(e.getEntity())) e.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -228,27 +232,31 @@ public final class ServerEvents {
         }
     }
 
-    /** The whip hurries a prisoner along: Haste II and fear for three seconds. */
+    /** The whip hurries a prisoner along: half a heart, Haste II and fear for three seconds. */
     private static void lash(ServerPlayer actor, LivingEntity victim) {
         ItemStack whip = actor.getMainHandItem();
         if (actor.getCooldowns().isOnCooldown(whip.getItem())) return;
         actor.getCooldowns().addCooldown(whip.getItem(), 10);
+        // Never lethal and never a knockdown: at least half a heart is always left.
+        if (!State.has(victim, State.DOWNED) && victim.getHealth() > 1F) {
+            victim.hurt(actor.damageSources().playerAttack(actor), Math.min(1F, victim.getHealth() - 1F));
+        }
         victim.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 60, 1, false, true, true));
-        victim.addEffect(new MobEffectInstance(Restraints.FEAR, 60, 0, false, true, true));
-        ((ServerLevel) victim.level()).sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + victim.getBbHeight() * 0.6,
-                victim.getZ(), 8, 0.25, 0.3, 0.25, 0.1);
-        victim.level().playSound(null, victim.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1F, 0.7F);
+        victim.addEffect(new MobEffectInstance(Restraints.FEAR, 60, 0, false, false, true));
+        ((ServerLevel) victim.level()).sendParticles(Restraints.FEAR_PARTICLE.get(), victim.getX(),
+                victim.getY() + victim.getBbHeight() + 0.35, victim.getZ(), 1, 0, 0, 0, 0);
+        victim.level().playSound(null, victim.blockPosition(), Restraints.WHIP_SOUND.get(), SoundSource.PLAYERS, 1F, 1F);
         whip.hurtAndBreak(1, actor, EquipmentSlot.MAINHAND);
     }
 
     @SubscribeEvent
     static void breakBlock(BlockEvent.BreakEvent e) {
-        if (State.restrained(e.getPlayer())) e.setCanceled(true);
+        if (State.restrained(e.getPlayer()) && !State.mayMine(e.getPlayer())) e.setCanceled(true);
     }
 
     @SubscribeEvent
     static void startUse(LivingEntityUseItemEvent.Start e) {
-        if (e.getEntity() instanceof Player p && State.restrained(p)) e.setCanceled(true);
+        if (e.getEntity() instanceof Player p && State.restrained(p) && !Interactions.canSelfEat(p, e.getItem())) e.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -313,7 +321,7 @@ public final class ServerEvents {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         Seats.ALLOWED.remove(p.getUUID());
         State.refresh(p);
-        List<ResourceLocation> recipes = Stream.of("handcuffs", "tape", "bag", "shackles", "whip")
+        List<ResourceLocation> recipes = Stream.of("handcuffs", "lockpick", "tape", "bag", "shackles", "whip")
                 .map(n -> ResourceLocation.fromNamespaceAndPath(Restraints.ID, n)).toList();
         p.awardRecipesByKey(recipes);
     }

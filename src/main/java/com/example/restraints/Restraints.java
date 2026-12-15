@@ -4,6 +4,10 @@ import com.mojang.serialization.Codec;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
@@ -39,6 +43,7 @@ public class Restraints {
     public static final DeferredItem<Item> TAPE = item("tape", 16);
     public static final DeferredItem<Item> BAG = item("bag", 1);
     public static final DeferredItem<Item> SHACKLES = item("shackles", 1);
+    public static final DeferredItem<Item> LOCKPICK = item("lockpick", 16);
     public static final DeferredItem<Item> WHIP = ITEMS.registerSimpleItem("whip", new Item.Properties().durability(250));
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
@@ -57,6 +62,13 @@ public class Restraints {
     public static final Holder<MobEffect> FEAR = EFFECTS.register("fear",
             () -> new MobEffect(MobEffectCategory.HARMFUL, 0x4A1A5A) {});
 
+    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
+    public static final Supplier<SoundEvent> WHIP_SOUND = SOUNDS.register("whip",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "whip")));
+
+    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, ID);
+    public static final Supplier<SimpleParticleType> FEAR_PARTICLE = PARTICLES.register("fear", () -> new SimpleParticleType(false));
+
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
     public static final Supplier<EntityType<Seat>> SEAT = ENTITIES.register("seat",
             () -> EntityType.Builder.<Seat>of(Seat::new, MobCategory.MISC).sized(0.01F, 0.01F).build("seat"));
@@ -72,14 +84,14 @@ public class Restraints {
                 .title(Component.translatable("restraints.tab"))
                 .icon(() -> new ItemStack(HANDCUFFS.get()))
                 .displayItems((params, out) -> {
-                    Stream.of(HANDCUFFS, TAPE, BAG, SHACKLES, WHIP).forEach(i -> out.accept(i.get()));
+                    Stream.of(HANDCUFFS, LOCKPICK, TAPE, BAG, SHACKLES, WHIP).forEach(i -> out.accept(i.get()));
                     out.accept(recipeBook());
                 })
                 .build());
     }
 
     private static ItemStack recipeBook() {
-        List<Filterable<Component>> pages = Stream.of("handcuffs", "tape", "bag", "shackles", "whip", "key")
+        List<Filterable<Component>> pages = Stream.of("handcuffs", "lockpick", "tape", "bag", "shackles", "whip", "key")
                 .map(n -> Filterable.passThrough((Component) Component.translatable("restraints.book." + n)))
                 .toList();
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
@@ -96,6 +108,8 @@ public class Restraints {
         ITEMS.register(bus);
         ATTACHMENTS.register(bus);
         EFFECTS.register(bus);
+        SOUNDS.register(bus);
+        PARTICLES.register(bus);
         ENTITIES.register(bus);
         MENUS.register(bus);
         TABS.register(bus);

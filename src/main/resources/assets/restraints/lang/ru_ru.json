@@ -34,8 +34,12 @@
   "restraints.sleep": "Уложить",
   "restraints.wake": "Разбудить",
   "restraints.no_bed": "Рядом нет свободной кровати",
-  "restraints.goods": "Бесплатные товары",
   "item.restraints.whip": "Хлыст",
   "effect.restraints.fear": "Страх",
-  "restraints.book.whip": "Хлыст\n\n_ Н Н\n_ П Н\nП _ _\n\nН: нить\nП: палка\n\nУдар по закованному: Спешка II и страх на 3 секунды."
+  "restraints.book.whip": "Хлыст\n\n_ Н Н\n_ П Н\nП _ _\n\nН: нить\nП: палка\n\nУдар по закованному: Спешка II и страх на 3 секунды.",
+  "item.restraints.lockpick": "Отмычка",
+  "restraints.lockpick_title": "Взлом замка",
+  "restraints.lockpick_hint": "Двигайте мышь по шкале. ЛКМ или пробел: проворачивать",
+  "restraints.lockpick_broke": "Отмычка сломалась",
+  "restraints.book.lockpick": "Отмычка (2 шт.)\\n\\nН\\nП\\n\\nН: железный самородок\\nП: палка\\n\\nВскрывает наручники: ПКМ по закованному или по себе. Ошибка ломает отмычку."
 }

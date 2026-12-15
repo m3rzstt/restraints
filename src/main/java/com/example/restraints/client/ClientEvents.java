@@ -17,6 +17,8 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.Villager;
@@ -36,11 +38,19 @@ import java.util.UUID;
 public final class ClientEvents {
     @SubscribeEvent
     static void click(InputEvent.InteractionKeyMappingTriggered e) {
-        Player p = Minecraft.getInstance().player;
+        Minecraft mc = Minecraft.getInstance();
+        Player p = mc.player;
         if (p == null || !State.restrained(p)) return;
-        if (e.isUseItem() && e.getHand() == InteractionHand.MAIN_HAND && State.has(p, State.CUFFED)
-                && !State.has(p, State.DOWNED) && p.getUUID().equals(Interactions.boundTo(p.getMainHandItem()))) {
-            PacketDistributor.sendToServer(new Net.SelfUncuff());
+        if (State.mayMine(p)) {
+            ItemStack held = p.getItemInHand(e.getHand());
+            boolean tool = p.getUUID().equals(Interactions.boundTo(held)) || held.is(Restraints.LOCKPICK.get());
+            if (e.isUseItem() && e.getHand() == InteractionHand.MAIN_HAND && tool) {
+                PacketDistributor.sendToServer(new Net.SelfUncuff());
+            } else if (e.isUseItem() && Interactions.canSelfEat(p, held)) {
+                return; // eating is allowed
+            } else if (e.isAttack() && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK) {
+                return; // digging is allowed, nothing else
+            }
         }
         e.setSwingHand(false);
         e.setCanceled(true);
@@ -57,6 +67,12 @@ public final class ClientEvents {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         if (State.restrained(mc.player) && mc.screen instanceof AbstractContainerScreen) mc.player.closeContainer();
+        if (mc.screen instanceof LockpickScreen l) {
+            boolean stop = l.isSelf()
+                    ? !State.mayMine(mc.player)
+                    : State.restrained(mc.player);
+            if (stop) mc.setScreen(null);
+        }
         if (mc.screen instanceof CuffScreen c) {
             boolean stop = c.isSelf()
                     ? !State.has(mc.player, State.CUFFED) || State.has(mc.player, State.DOWNED)

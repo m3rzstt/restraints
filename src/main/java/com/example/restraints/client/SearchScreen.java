@@ -42,20 +42,6 @@ public class SearchScreen extends AbstractContainerScreen<SearchMenu> {
     }
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        super.renderLabels(g, mouseX, mouseY);
-        if (menu.target instanceof Villager) {
-            g.drawString(font, Component.translatable("restraints.goods"), 8, 43, 0x404040, false);
-        }
-    }
-
-    @Override
-    protected void containerTick() {
-        seat.setMessage(label());
-        if (sleep != null) sleep.setMessage(sleepLabel());
-    }
-
-    @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         super.render(g, mouseX, mouseY, partial);
         renderTooltip(g, mouseX, mouseY);

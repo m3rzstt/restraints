@@ -34,8 +34,12 @@
   "restraints.sleep": "Sleep",
   "restraints.wake": "Wake up",
   "restraints.no_bed": "No free bed nearby",
-  "restraints.goods": "Free goods",
   "item.restraints.whip": "Whip",
   "effect.restraints.fear": "Fear",
-  "restraints.book.whip": "Whip\n\n_ S S\n_ T S\nT _ _\n\nS: string\nT: stick\n\nHitting a cuffed target: Haste II and fear for 3 seconds."
+  "restraints.book.whip": "Whip\n\n_ S S\n_ T S\nT _ _\n\nS: string\nT: stick\n\nHitting a cuffed target: Haste II and fear for 3 seconds.",
+  "item.restraints.lockpick": "Lockpick",
+  "restraints.lockpick_title": "Pick the lock",
+  "restraints.lockpick_hint": "Move the mouse along the bar. LMB or Space: turn",
+  "restraints.lockpick_broke": "The lockpick broke",
+  "restraints.book.lockpick": "Lockpick (x2)\\n\\nN\\nS\\n\\nN: iron nugget\\nS: stick\\n\\nOpens handcuffs: use on a cuffed target or yourself. A mistake breaks it."
 }

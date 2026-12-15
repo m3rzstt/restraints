@@ -46,7 +46,7 @@ public class CuffScreen extends Screen {
     }
 
     private void finish(boolean success) {
-        if (!sent) PacketDistributor.sendToServer(new Net.CuffResult(target, success));
+        if (!sent) PacketDistributor.sendToServer(new Net.CuffResult(target, success ? 1 : 0));
         sent = true;
     }
 

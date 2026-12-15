@@ -6,6 +6,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -28,7 +30,8 @@ public final class Interactions {
         int progress;
     }
 
-    private record Cuffing(UUID target, long start) {}
+    /** mode: 0 cuffing, 1 own key, 2 lockpick */
+    private record Cuffing(UUID target, long start, int mode) {}
 
     private static final Map<UUID, Revive> REVIVES = new HashMap<>();
     private static final Map<UUID, Cuffing> CUFFING = new HashMap<>();
@@ -57,6 +60,10 @@ public final class Interactions {
                     a.displayClientMessage(Component.translatable("restraints.wrong_key"), true);
                 }
             }
+        } else if (stack.is(Restraints.LOCKPICK.get()) && cuffed) {
+            if (actor instanceof ServerPlayer a && !held(a)) startLockpick(a, target);
+        } else if (cuffed && target instanceof Player && stack.has(DataComponents.FOOD)) {
+            if (actor instanceof ServerPlayer a) feed(a, (Player) target, stack);
         } else if (stack.is(Restraints.HANDCUFFS.get()) && downed && !cuffed) {
             if (actor instanceof ServerPlayer a) startCuff(a, target);
         } else if (stack.is(Items.LEAD) && cuffed) {
@@ -157,24 +164,66 @@ public final class Interactions {
         give(actor, Restraints.HANDCUFFS.get());
     }
 
+    /** A cuffed player may eat the food in hand. */
+    public static boolean canSelfEat(Player p, ItemStack stack) {
+        FoodProperties food = stack.get(DataComponents.FOOD);
+        return food != null && State.mayMine(p) && p.canEat(food.canAlwaysEat());
+    }
+
+    private static void feed(ServerPlayer actor, Player target, ItemStack stack) {
+        FoodProperties food = stack.get(DataComponents.FOOD);
+        if (food == null || !target.canEat(food.canAlwaysEat()) || actor.getCooldowns().isOnCooldown(stack.getItem())) return;
+        actor.getCooldowns().addCooldown(stack.getItem(), 32);
+        target.getFoodData().eat(food);
+        for (FoodProperties.PossibleEffect effect : food.effects()) {
+            if (target.getRandom().nextFloat() < effect.probability()) target.addEffect(effect.effect());
+        }
+        target.level().playSound(null, target.blockPosition(), target.getEatingSound(stack), SoundSource.PLAYERS, 1F, 1F);
+        ItemStack remainder = food.usingConvertsTo().map(ItemStack::copy).orElse(ItemStack.EMPTY);
+        stack.consume(1, actor);
+        if (!remainder.isEmpty()) ItemHandlerHelper.giveItemToPlayer(actor, remainder);
+    }
+
     static void startSelf(ServerPlayer p) {
-        if (!State.has(p, State.CUFFED) || State.has(p, State.DOWNED) || !p.getUUID().equals(boundTo(p.getMainHandItem()))) return;
-        CUFFING.put(p.getUUID(), new Cuffing(p.getUUID(), p.level().getGameTime()));
-        PacketDistributor.sendToPlayer(p, new Net.OpenCuff(p.getUUID(), true));
+        if (!State.has(p, State.CUFFED) || State.has(p, State.DOWNED)) return;
+        ItemStack held = p.getMainHandItem();
+        int mode = p.getUUID().equals(boundTo(held)) ? 1 : held.is(Restraints.LOCKPICK.get()) ? 2 : 0;
+        if (mode == 0) return;
+        CUFFING.put(p.getUUID(), new Cuffing(p.getUUID(), p.level().getGameTime(), mode));
+        PacketDistributor.sendToPlayer(p, new Net.OpenCuff(p.getUUID(), mode));
     }
 
     private static void startCuff(ServerPlayer actor, LivingEntity target) {
-        CUFFING.put(actor.getUUID(), new Cuffing(target.getUUID(), actor.level().getGameTime()));
-        PacketDistributor.sendToPlayer(actor, new Net.OpenCuff(target.getUUID(), false));
+        CUFFING.put(actor.getUUID(), new Cuffing(target.getUUID(), actor.level().getGameTime(), 0));
+        PacketDistributor.sendToPlayer(actor, new Net.OpenCuff(target.getUUID(), 0));
+    }
+
+    private static void startLockpick(ServerPlayer actor, LivingEntity target) {
+        CUFFING.put(actor.getUUID(), new Cuffing(target.getUUID(), actor.level().getGameTime(), 2));
+        PacketDistributor.sendToPlayer(actor, new Net.OpenCuff(target.getUUID(), 2));
     }
 
     static void finishCuff(ServerPlayer actor, Net.CuffResult result) {
         Cuffing c = CUFFING.remove(actor.getUUID());
-        if (c == null || !result.success() || !c.target().equals(result.target())) return;
+        if (c == null || !c.target().equals(result.target()) || result.outcome() == 0) return;
         long elapsed = actor.level().getGameTime() - c.start();
+        if (elapsed < 10 || elapsed > 2400) return;
         ItemStack held = actor.getMainHandItem();
-        if (elapsed < 10 || elapsed > 600) return;
-        if (c.target().equals(actor.getUUID())) {
+        boolean self = c.target().equals(actor.getUUID());
+        if (c.mode() == 2) {
+            LivingEntity t = self ? actor : actor.serverLevel().getEntity(c.target()) instanceof LivingEntity l ? l : null;
+            if (t == null || !held.is(Restraints.LOCKPICK.get()) || !State.has(t, State.CUFFED)
+                    || (self ? State.has(actor, State.DOWNED) : State.restrained(actor) || actor.distanceToSqr(t) > 25)) return;
+            if (result.outcome() == 2) {
+                held.shrink(1);
+                actor.displayClientMessage(Component.translatable("restraints.lockpick_broke"), true);
+            } else {
+                uncuff(actor, t);
+            }
+            return;
+        }
+        if (result.outcome() != 1) return;
+        if (c.mode() == 1) {
             if (State.has(actor, State.CUFFED) && !State.has(actor, State.DOWNED) && actor.getUUID().equals(boundTo(held))) {
                 held.shrink(1);
                 uncuff(actor, actor);

@@ -14,6 +14,8 @@ public final class ClientHooks {
     }
 
     public static void openCuff(Net.OpenCuff p) {
-        Minecraft.getInstance().setScreen(new CuffScreen(p.target(), p.self()));
+        Minecraft mc = Minecraft.getInstance();
+        if (p.mode() == 2) mc.setScreen(new LockpickScreen(p.target(), p.target().equals(mc.player.getUUID())));
+        else mc.setScreen(new CuffScreen(p.target(), p.mode() == 1));
     }
 }
