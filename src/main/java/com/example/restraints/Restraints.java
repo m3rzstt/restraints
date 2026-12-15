@@ -42,6 +42,13 @@ public class Restraints {
     public static final Supplier<AttachmentType<Integer>> FLAGS = ATTACHMENTS.register("flags",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
 
+    /** Ticks left before a knocked down body dies. */
+    public static final Supplier<AttachmentType<Integer>> TIMER = ATTACHMENTS.register("timer",
+            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
+    /** Fence a prisoner is tied to. */
+    public static final Supplier<AttachmentType<Long>> ANCHOR = ATTACHMENTS.register("anchor",
+            () -> AttachmentType.builder(() -> 0L).serialize(Codec.LONG).build());
+
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
     public static final Supplier<EntityType<Seat>> SEAT = ENTITIES.register("seat",
             () -> EntityType.Builder.<Seat>of(Seat::new, MobCategory.MISC).sized(0.01F, 0.01F).build("seat"));

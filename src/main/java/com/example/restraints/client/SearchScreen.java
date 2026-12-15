@@ -6,11 +6,13 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 
 public class SearchScreen extends AbstractContainerScreen<SearchMenu> {
     private static final ResourceLocation CHEST = ResourceLocation.withDefaultNamespace("textures/gui/container/generic_54.png");
-    private Button seat;
+    private Button seat, sleep;
 
     SearchScreen(SearchMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -27,12 +29,30 @@ public class SearchScreen extends AbstractContainerScreen<SearchMenu> {
         super.init();
         seat = addRenderableWidget(Button.builder(label(),
                         b -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 0))
-                .bounds(leftPos + 104, topPos + 3, 66, 13).build());
+                .bounds(leftPos + 50, topPos + 3, 58, 13).build());
+        if (menu.target instanceof Player) {
+            sleep = addRenderableWidget(Button.builder(sleepLabel(),
+                            b -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 1))
+                    .bounds(leftPos + 111, topPos + 3, 59, 13).build());
+        }
+    }
+
+    private Component sleepLabel() {
+        return Component.translatable(((Player) menu.target).isSleeping() ? "restraints.wake" : "restraints.sleep");
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+        super.renderLabels(g, mouseX, mouseY);
+        if (menu.target instanceof Villager) {
+            g.drawString(font, Component.translatable("restraints.goods"), 8, 43, 0x404040, false);
+        }
     }
 
     @Override
     protected void containerTick() {
         seat.setMessage(label());
+        if (sleep != null) sleep.setMessage(sleepLabel());
     }
 
     @Override

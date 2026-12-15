@@ -13,7 +13,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.entity.vehicle.Minecart;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -37,6 +39,26 @@ public final class Seats {
         if (target.isPassenger()) target.stopRiding();
         else if (!sit(target)) actor.displayClientMessage(Component.translatable("restraints.no_seat"), true);
         if (!already) ALLOWED.remove(target.getUUID());
+    }
+
+    static void toggleSleep(ServerPlayer actor, ServerPlayer target) {
+        if (target.isSleeping()) {
+            target.stopSleepInBed(true, true);
+            return;
+        }
+        BlockPos origin = target.blockPosition();
+        for (BlockPos p : BlockPos.betweenClosed(origin.offset(-1, -1, -1), origin.offset(1, 1, 1))) {
+            BlockState state = target.level().getBlockState(p);
+            if (!(state.getBlock() instanceof BedBlock)) continue;
+            BlockPos head = state.getValue(BedBlock.PART) == BedPart.HEAD ? p.immutable()
+                    : p.relative(state.getValue(BedBlock.FACING));
+            BlockState top = target.level().getBlockState(head);
+            if (!(top.getBlock() instanceof BedBlock) || top.getValue(BedBlock.OCCUPIED)) continue;
+            if (target.isPassenger()) toggle(actor, target);
+            target.startSleeping(head);
+            return;
+        }
+        actor.displayClientMessage(Component.translatable("restraints.no_bed"), true);
     }
 
     private static boolean isVehicle(Entity e) {

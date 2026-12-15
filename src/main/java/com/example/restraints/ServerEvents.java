@@ -1,10 +1,11 @@
 package com.example.restraints;
 
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -18,7 +19,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -29,6 +29,7 @@ import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.*;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -37,6 +38,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -46,6 +48,9 @@ import java.util.stream.Stream;
 public final class ServerEvents {
     private static final ResourceLocation LOCK = ResourceLocation.fromNamespaceAndPath(Restraints.ID, "downed");
     private static final Set<String> SPEECH = Set.of("msg", "tell", "w", "me", "say", "teammsg", "tm");
+
+    /** Targets being finished off right now, whose damage must get through. */
+    static final Set<UUID> FINISHING = new HashSet<>();
 
     // ---- downed state ----
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -63,7 +68,7 @@ public final class ServerEvents {
         if (State.has(e, State.CUFFED)) e.spawnAtLocation(new ItemStack(Restraints.HANDCUFFS.get()));
         if (State.has(e, State.BAGGED)) e.spawnAtLocation(new ItemStack(Restraints.BAG.get()));
         if (State.has(e, State.SHACKLED)) e.spawnAtLocation(new ItemStack(Restraints.SHACKLES.get()));
-        if (State.LEASH.remove(e.getUUID()) != null) e.spawnAtLocation(new ItemStack(Items.LEAD));
+        Leads.drop(e);
         e.setData(Restraints.FLAGS, 0);
         State.refresh(e);
     }
@@ -72,6 +77,7 @@ public final class ServerEvents {
     static void damage(LivingIncomingDamageEvent event) {
         LivingEntity e = event.getEntity();
         if (!e.level().isClientSide && State.supports(e) && State.has(e, State.DOWNED)
+                && !FINISHING.contains(e.getUUID())
                 && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) event.setCanceled(true);
     }
 
@@ -105,6 +111,8 @@ public final class ServerEvents {
         boolean downed = State.has(v, State.DOWNED);
         lock(v.getAttribute(Attributes.MOVEMENT_SPEED), downed);
         if (downed) v.getNavigation().stop();
+        // Captives cannot reach a workstation, so their goods refill every five minutes.
+        if (State.has(v, State.CUFFED) && v.tickCount % 6000 == 0) v.restock();
         body(v);
     }
 
@@ -117,7 +125,18 @@ public final class ServerEvents {
                 e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 3, false, false, true));
             }
         }
-        tickLeash(e);
+        Leads.tick(e);
+        if (State.has(e, State.DOWNED)) countdown(e);
+    }
+
+    private static void countdown(LivingEntity e) {
+        int left = e.getData(Restraints.TIMER) - 1;
+        e.setData(Restraints.TIMER, left);
+        if (left <= 0) {
+            e.hurt(e.damageSources().genericKill(), Float.MAX_VALUE);
+        } else if (left % 20 == 0 && e instanceof ServerPlayer p) {
+            p.displayClientMessage(Component.translatable("restraints.timer", left / 20), true);
+        }
     }
 
     /** A cuffed player cannot open the inventory, so their own key moves into the selected slot. */
@@ -140,32 +159,6 @@ public final class ServerEvents {
         if (a == null) return;
         if (on) a.addOrUpdateTransientModifier(new AttributeModifier(LOCK, -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         else a.removeModifier(LOCK);
-    }
-
-    private static void tickLeash(LivingEntity e) {
-        UUID id = State.holder(e);
-        if (id == null) return;
-        ServerPlayer h = ((ServerLevel) e.level()).getServer().getPlayerList().getPlayer(id);
-        if (h == null || !h.isAlive() || h.isSpectator() || h.level() != e.level() || State.restrained(h)) {
-            State.LEASH.remove(e.getUUID());
-            e.spawnAtLocation(new ItemStack(Items.LEAD));
-            State.refresh(e);
-            return;
-        }
-        // Keeps late-arriving viewers up to date.
-        if (e.tickCount % 20 == 0) State.refresh(e);
-        if (e.isPassenger()) return;
-        Vec3 d = h.position().subtract(e.position());
-        double dist = d.length();
-        if (dist > 10) {
-            e.teleportTo(h.getX(), h.getY(), h.getZ());
-        } else if (dist > 3) {
-            Vec3 pull = d.normalize().scale(Math.min(0.4, (dist - 3) * 0.15 + 0.1));
-            double y = e.getDeltaMovement().y;
-            if (d.y > 0.5 && e.onGround()) y = 0.42;
-            e.setDeltaMovement(pull.x, y, pull.z);
-            e.hurtMarked = true;
-        }
     }
 
     // ---- interactions and restrictions ----
@@ -197,6 +190,9 @@ public final class ServerEvents {
     static void useBlock(PlayerInteractEvent.RightClickBlock e) {
         if (State.restrained(e.getEntity())) {
             e.setCancellationResult(InteractionResult.FAIL);
+            e.setCanceled(true);
+        } else if (e.getHand() == InteractionHand.MAIN_HAND && Leads.fence(e.getEntity(), e.getPos())) {
+            e.setCancellationResult(InteractionResult.SUCCESS);
             e.setCanceled(true);
         }
     }
@@ -303,7 +299,18 @@ public final class ServerEvents {
 
     @SubscribeEvent
     static void dimension(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) State.refresh(p);
+        if (e.getEntity() instanceof ServerPlayer p) {
+            p.removeData(Restraints.ANCHOR);
+            State.refresh(p);
+        }
+    }
+
+    @SubscribeEvent
+    static void keepSleeping(CanContinueSleepingEvent e) {
+        if (e.getEntity() instanceof Player p && State.has(p, State.CUFFED)
+                && p.getSleepingPos().map(pos -> p.level().getBlockState(pos).getBlock() instanceof BedBlock).orElse(false)) {
+            e.setContinueSleeping(true);
+        }
     }
 
     @SubscribeEvent
@@ -311,7 +318,8 @@ public final class ServerEvents {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         // Lets vanilla detach and save the seat together with the player.
         Seats.ALLOWED.add(p.getUUID());
-        if (State.LEASH.remove(p.getUUID()) != null) p.spawnAtLocation(new ItemStack(Items.LEAD));
+        // A fence tie is saved with the player; a lead in someone's hand is not.
+        if (State.holder(p) != null) Leads.drop(p);
         State.MUTED.remove(p.getUUID());
         Interactions.forget(p.getUUID());
     }
@@ -319,6 +327,7 @@ public final class ServerEvents {
     @SubscribeEvent
     static void stopped(ServerStoppedEvent e) {
         State.LEASH.clear();
+        Leads.CHAINED.clear();
         State.MUTED.clear();
         Seats.ALLOWED.clear();
     }

@@ -27,5 +27,13 @@
   "restraints.book.bag": "Мешок\n\nН К Н\nК _ К\nК К К\n\nН: нить\nК: кожа",
   "restraints.book.shackles": "Кандалы с ядром\n\nЦ _ _\n_ Ц _\n_ Ж Ж\n\nЦ: цепь\nЖ: железный блок",
   "restraints.book.key": "Ключ\n\nНе крафтится. Появляется, когда вы надеваете наручники, и подходит только к этому игроку или жителю.",
-  "entity.restraints.seat": "Seat"
+  "entity.restraints.seat": "Seat",
+  "restraints.chain_first": "Первый выбран. Shift + ПКМ поводком по второму",
+  "restraints.chain_fail": "Так прицепить нельзя",
+  "restraints.finishing": "Добивание: %s%%",
+  "restraints.timer": "До смерти: %s с",
+  "restraints.sleep": "Уложить",
+  "restraints.wake": "Разбудить",
+  "restraints.no_bed": "Рядом нет свободной кровати",
+  "restraints.goods": "Бесплатные товары"
 }

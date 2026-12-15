@@ -27,5 +27,13 @@
   "restraints.book.bag": "Bag\n\nS L S\nL _ L\nL L L\n\nS: string\nL: leather",
   "restraints.book.shackles": "Ball and Chain\n\nC _ _\n_ C _\n_ I I\n\nC: chain\nI: iron block",
   "restraints.book.key": "Key\n\nNot craftable. You receive it when you cuff someone, and it fits only that player or villager.",
-  "entity.restraints.seat": "Seat"
+  "entity.restraints.seat": "Seat",
+  "restraints.chain_first": "First picked. Sneak-use the lead on the second",
+  "restraints.chain_fail": "Cannot attach like that",
+  "restraints.finishing": "Finishing off: %s%%",
+  "restraints.timer": "Death in %s s",
+  "restraints.sleep": "Sleep",
+  "restraints.wake": "Wake up",
+  "restraints.no_bed": "No free bed nearby",
+  "restraints.goods": "Free goods"
 }

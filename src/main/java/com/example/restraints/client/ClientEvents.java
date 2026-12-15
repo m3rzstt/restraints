@@ -135,14 +135,18 @@ public final class ClientEvents {
         Vec3 cam = e.getCamera().getPosition();
         PoseStack pose = e.getPoseStack();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        if (!State.CLIENT_LEASH.isEmpty()) {
+        if (!State.CLIENT_LEASH.isEmpty() || !State.CLIENT_ANCHOR.isEmpty()) {
             for (Entity entity : mc.level.entitiesForRendering()) {
                 UUID holderId = State.CLIENT_LEASH.get(entity.getUUID());
-                if (holderId == null || !(entity instanceof LivingEntity v)) continue;
-                Player h = mc.level.getPlayerByUUID(holderId);
-                if (h == null) continue;
+                BlockPos anchor = State.CLIENT_ANCHOR.get(entity.getUUID());
+                if ((holderId == null && anchor == null) || !(entity instanceof LivingEntity v)) continue;
                 Vec3 from = v.getPosition(pt).add(0, State.has(v, State.DOWNED) ? 0.3 : 0.9, 0);
-                Vec3 to = h.getPosition(pt).add(0, 0.9, 0);
+                Vec3 to = anchor != null ? Vec3.atCenterOf(anchor).add(0, 0.25, 0) : null;
+                // The holder may be a player or another prisoner.
+                for (Entity h : mc.level.entitiesForRendering()) {
+                    if (to == null && h.getUUID().equals(holderId)) to = h.getPosition(pt).add(0, 0.9, 0);
+                }
+                if (to == null) continue;
                 int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(from));
                 rope(pose, buffers, from.subtract(cam), to.subtract(cam), light);
             }
@@ -184,6 +188,7 @@ public final class ClientEvents {
     static void leave(ClientPlayerNetworkEvent.LoggingOut e) {
         State.CLIENT_FLAGS.clear();
         State.CLIENT_LEASH.clear();
+        State.CLIENT_ANCHOR.clear();
         Trailing.clear();
     }
 }

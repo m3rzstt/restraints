@@ -2,6 +2,7 @@ package com.example.restraints;
 
 import com.example.restraints.client.ClientHooks;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -21,12 +22,13 @@ public final class Net {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Restraints.ID, name));
     }
 
-    public record Sync(UUID player, int flags, Optional<UUID> holder) implements CustomPacketPayload {
+    public record Sync(UUID player, int flags, Optional<UUID> holder, Optional<BlockPos> anchor) implements CustomPacketPayload {
         public static final Type<Sync> TYPE = Net.type("sync");
         public static final StreamCodec<ByteBuf, Sync> CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC, Sync::player,
                 ByteBufCodecs.VAR_INT, Sync::flags,
                 ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Sync::holder,
+                ByteBufCodecs.optional(BlockPos.STREAM_CODEC), Sync::anchor,
                 Sync::new);
         @Override public Type<Sync> type() { return TYPE; }
     }
@@ -67,7 +69,8 @@ public final class Net {
     }
 
     private static Sync packet(LivingEntity e) {
-        return new Sync(e.getUUID(), State.flags(e), Optional.ofNullable(State.holder(e)));
+        return new Sync(e.getUUID(), State.flags(e), Optional.ofNullable(State.holder(e)),
+                Optional.ofNullable(State.anchor(e)));
     }
 
     static void sync(LivingEntity e) {
