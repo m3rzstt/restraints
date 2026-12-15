@@ -6,7 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
@@ -20,6 +21,7 @@ final class Trailing {
 
     private static final class Ball {
         float angle, previous;
+        LivingEntity owner;
     }
 
     private static final Map<UUID, Ball> BALLS = new HashMap<>();
@@ -30,17 +32,15 @@ final class Trailing {
 
     static void tick(Minecraft mc) {
         if (mc.level == null || mc.isPaused()) return;
-        BALLS.keySet().removeIf(id -> {
-            Player p = mc.level.getPlayerByUUID(id);
-            return p == null || !State.has(p, State.SHACKLED);
-        });
-        for (Player p : mc.level.players()) {
-            if (!State.has(p, State.SHACKLED)) continue;
+        BALLS.values().removeIf(b -> b.owner.isRemoved() || !State.has(b.owner, State.SHACKLED));
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof LivingEntity p) || !State.has(p, State.SHACKLED)) continue;
             Ball ball = BALLS.computeIfAbsent(p.getUUID(), id -> {
                 Ball b = new Ball();
                 b.angle = b.previous = (p.yBodyRot - 90) * Mth.DEG_TO_RAD; // behind the back
                 return b;
             });
+            ball.owner = p;
             ball.previous = ball.angle;
             double dx = p.getX() - p.xo, dz = p.getZ() - p.zo;
             if (dx * dx + dz * dz > 0.0004) {
@@ -53,8 +53,8 @@ final class Trailing {
 
     static void render(Minecraft mc, PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, float partial) {
         BALLS.forEach((id, ball) -> {
-            Player p = mc.level.getPlayerByUUID(id);
-            if (p == null || p.isInvisible()) return;
+            LivingEntity p = ball.owner;
+            if (p.isRemoved() || p.isInvisible()) return;
             float angle = Mth.lerp(partial, ball.previous, ball.angle);
             Vec3 feet = p.getPosition(partial);
             Vec3 side = new Vec3(Mth.cos(angle), 0, Mth.sin(angle));

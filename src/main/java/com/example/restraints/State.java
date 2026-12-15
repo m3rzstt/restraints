@@ -1,6 +1,8 @@
 package com.example.restraints;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.Map;
@@ -19,36 +21,44 @@ public final class State {
     /** Read from the voice chat thread. */
     public static final Set<UUID> MUTED = ConcurrentHashMap.newKeySet();
 
-    public static int flags(Player p) {
-        return p.level().isClientSide ? CLIENT_FLAGS.getOrDefault(p.getUUID(), 0) : p.getData(Restraints.FLAGS);
+    public static boolean supports(LivingEntity e) {
+        return e instanceof Player || e instanceof Villager;
     }
 
-    public static boolean has(Player p, int flag) {
-        return (flags(p) & flag) != 0;
+    public static int flags(LivingEntity e) {
+        return e.level().isClientSide ? CLIENT_FLAGS.getOrDefault(e.getUUID(), 0) : e.getData(Restraints.FLAGS);
     }
 
-    public static boolean restrained(Player p) {
-        return has(p, DOWNED | CUFFED);
+    public static boolean has(LivingEntity e, int flag) {
+        return (flags(e) & flag) != 0;
     }
 
-    public static UUID holder(Player victim) {
+    public static boolean restrained(LivingEntity e) {
+        return has(e, DOWNED | CUFFED);
+    }
+
+    public static UUID holder(LivingEntity victim) {
         return (victim.level().isClientSide ? CLIENT_LEASH : LEASH).get(victim.getUUID());
     }
 
-    public static void set(ServerPlayer p, int flag, boolean on) {
-        int f = flags(p);
-        p.setData(Restraints.FLAGS, on ? f | flag : f & ~flag);
+    public static void set(LivingEntity e, int flag, boolean on) {
+        int f = flags(e);
+        e.setData(Restraints.FLAGS, on ? f | flag : f & ~flag);
         if (on && (flag & (DOWNED | CUFFED)) != 0) {
-            p.stopUsingItem();
-            p.stopRiding();
-            p.closeContainer();
+            e.stopUsingItem();
+            e.stopRiding();
+            if (e.isSleeping()) e.stopSleeping();
+            if (e instanceof ServerPlayer p) p.closeContainer();
         }
-        refresh(p);
+        if (e instanceof Villager v) v.setSilent(has(v, TAPED));
+        refresh(e);
     }
 
-    public static void refresh(ServerPlayer p) {
-        if (has(p, TAPED)) MUTED.add(p.getUUID());
-        else MUTED.remove(p.getUUID());
-        Net.sync(p);
+    public static void refresh(LivingEntity e) {
+        if (e instanceof Player) {
+            if (has(e, TAPED)) MUTED.add(e.getUUID());
+            else MUTED.remove(e.getUUID());
+        }
+        Net.sync(e);
     }
 }

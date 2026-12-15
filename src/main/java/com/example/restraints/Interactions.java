@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -40,7 +41,7 @@ public final class Interactions {
     }
 
     /** Runs on both sides so the client suppresses vanilla actions; changes happen on the server only. */
-    static boolean handle(Player actor, Player target) {
+    static boolean handle(Player actor, LivingEntity target) {
         ItemStack stack = actor.getMainHandItem();
         int f = State.flags(target);
         boolean cuffed = (f & State.CUFFED) != 0, downed = (f & State.DOWNED) != 0;
@@ -51,18 +52,18 @@ public final class Interactions {
             if (actor instanceof ServerPlayer a) {
                 if (target.getUUID().equals(boundTo(stack))) {
                     stack.shrink(1);
-                    uncuff(a, (ServerPlayer) target);
+                    uncuff(a, target);
                 } else {
                     a.displayClientMessage(Component.translatable("restraints.wrong_key"), true);
                 }
             }
         } else if (stack.is(Restraints.HANDCUFFS.get()) && downed && !cuffed) {
-            if (actor instanceof ServerPlayer a) startCuff(a, (ServerPlayer) target);
+            if (actor instanceof ServerPlayer a) startCuff(a, target);
         } else if (stack.is(Items.LEAD) && cuffed && State.holder(target) == null) {
             if (actor instanceof ServerPlayer a) {
                 stack.shrink(1);
                 State.LEASH.put(target.getUUID(), a.getUUID());
-                State.refresh((ServerPlayer) target);
+                State.refresh(target);
             }
         } else if (cuffed && stack.is(Restraints.TAPE.get()) && (f & (State.TAPED | State.BAGGED)) == 0) {
             apply(actor, target, stack, State.TAPED);
@@ -71,7 +72,7 @@ public final class Interactions {
         } else if (cuffed && stack.is(Restraints.SHACKLES.get()) && (f & State.SHACKLED) == 0) {
             apply(actor, target, stack, State.SHACKLED);
         } else if (stack.isEmpty() && cuffed && actor.isShiftKeyDown()) {
-            if (actor instanceof ServerPlayer a && !held(a)) Search.open(a, (ServerPlayer) target);
+            if (actor instanceof ServerPlayer a && !held(a)) SearchMenu.open(a, target);
         } else if (stack.isEmpty() && downed && !actor.isShiftKeyDown()) {
             if (actor instanceof ServerPlayer a) {
                 held(a);
@@ -83,7 +84,7 @@ public final class Interactions {
                 r.lastClick = a.level().getGameTime();
             }
         } else if (stack.isEmpty() && cuffed && removable) {
-            if (actor instanceof ServerPlayer a && !held(a)) removeOne(a, (ServerPlayer) target);
+            if (actor instanceof ServerPlayer a && !held(a)) removeOne(a, target);
         } else {
             return false;
         }
@@ -97,25 +98,25 @@ public final class Interactions {
         return previous != null && now - previous <= 6;
     }
 
-    private static UUID boundTo(ItemStack key) {
+    public static UUID boundTo(ItemStack key) {
         CompoundTag tag = key.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         return tag.hasUUID("target") ? tag.getUUID("target") : null;
     }
 
-    private static ItemStack keyFor(ServerPlayer target) {
+    private static ItemStack keyFor(LivingEntity target) {
         ItemStack key = new ItemStack(Restraints.KEY.get());
         CompoundTag tag = new CompoundTag();
         tag.putUUID("target", target.getUUID());
         key.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         key.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.translatable("restraints.key_for", target.getGameProfile().getName()))));
+                Component.translatable("restraints.key_for", target.getName().getString()))));
         return key;
     }
 
-    private static void apply(Player actor, Player target, ItemStack stack, int flag) {
+    private static void apply(Player actor, LivingEntity target, ItemStack stack, int flag) {
         if (actor instanceof ServerPlayer) {
             stack.shrink(1);
-            State.set((ServerPlayer) target, flag, true);
+            State.set(target, flag, true);
         }
     }
 
@@ -123,7 +124,7 @@ public final class Interactions {
         ItemHandlerHelper.giveItemToPlayer(p, new ItemStack(item));
     }
 
-    private static void removeOne(ServerPlayer actor, ServerPlayer target) {
+    private static void removeOne(ServerPlayer actor, LivingEntity target) {
         if (actor.getUUID().equals(State.holder(target))) {
             State.LEASH.remove(target.getUUID());
             give(actor, Items.LEAD);
@@ -140,55 +141,52 @@ public final class Interactions {
     }
 
     /** Everything else depends on the cuffs, so it all comes off with them. */
-    private static void uncuff(ServerPlayer actor, ServerPlayer target) {
-        if (State.LEASH.remove(target.getUUID()) != null) give(actor, Items.LEAD);
-        if (State.has(target, State.BAGGED)) give(actor, Restraints.BAG.get());
-        if (State.has(target, State.SHACKLED)) give(actor, Restraints.SHACKLES.get());
+    private static void uncuff(ServerPlayer actor, LivingEntity target) {
+        int flags = State.flags(target);
+        boolean leashed = State.LEASH.remove(target.getUUID()) != null;
         State.set(target, State.CUFFED | State.BAGGED | State.TAPED | State.SHACKLED, false);
+        if (leashed) give(actor, Items.LEAD);
+        if ((flags & State.BAGGED) != 0) give(actor, Restraints.BAG.get());
+        if ((flags & State.SHACKLED) != 0) give(actor, Restraints.SHACKLES.get());
         give(actor, Restraints.HANDCUFFS.get());
     }
 
-    private static void startCuff(ServerPlayer actor, ServerPlayer target) {
+    static void startSelf(ServerPlayer p) {
+        if (!State.has(p, State.CUFFED) || State.has(p, State.DOWNED) || !p.getUUID().equals(boundTo(p.getMainHandItem()))) return;
+        CUFFING.put(p.getUUID(), new Cuffing(p.getUUID(), p.level().getGameTime()));
+        PacketDistributor.sendToPlayer(p, new Net.OpenCuff(p.getUUID(), true));
+    }
+
+    private static void startCuff(ServerPlayer actor, LivingEntity target) {
         CUFFING.put(actor.getUUID(), new Cuffing(target.getUUID(), actor.level().getGameTime()));
-        PacketDistributor.sendToPlayer(actor, new Net.OpenCuff(target.getUUID()));
+        PacketDistributor.sendToPlayer(actor, new Net.OpenCuff(target.getUUID(), false));
     }
 
     static void finishCuff(ServerPlayer actor, Net.CuffResult result) {
         Cuffing c = CUFFING.remove(actor.getUUID());
         if (c == null || !result.success() || !c.target().equals(result.target())) return;
         long elapsed = actor.level().getGameTime() - c.start();
-        ServerPlayer target = actor.server.getPlayerList().getPlayer(c.target());
         ItemStack held = actor.getMainHandItem();
-        if (elapsed < 10 || elapsed > 600 || target == null || State.restrained(actor)
-                || !held.is(Restraints.HANDCUFFS.get()) || target.level() != actor.level()
-                || actor.distanceToSqr(target) > 16
+        if (elapsed < 10 || elapsed > 600) return;
+        if (c.target().equals(actor.getUUID())) {
+            if (State.has(actor, State.CUFFED) && !State.has(actor, State.DOWNED) && actor.getUUID().equals(boundTo(held))) {
+                held.shrink(1);
+                uncuff(actor, actor);
+            }
+            return;
+        }
+        if (!(actor.serverLevel().getEntity(c.target()) instanceof LivingEntity target) || State.restrained(actor)
+                || !held.is(Restraints.HANDCUFFS.get()) || actor.distanceToSqr(target) > 16
                 || !State.has(target, State.DOWNED) || State.has(target, State.CUFFED)) return;
         held.shrink(1);
         State.set(target, State.CUFFED, true);
         ItemHandlerHelper.giveItemToPlayer(actor, keyFor(target));
-        // Leave a personal escape key at the restrained player's feet to be picked up.
-        target.spawnAtLocation(keyFor(target));
-    }
-
-
-    /** A personal key picked up by its owner releases every restraint at once. */
-    static void trySelfRelease(ServerPlayer player) {
-        if (!State.has(player, State.CUFFED)) return;
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (stack.is(Restraints.KEY.get()) && player.getUUID().equals(boundTo(stack))) {
-                stack.shrink(1);
-                uncuff(player, player);
-                player.getInventory().setChanged();
-                return;
-            }
-        }
     }
 
     static void tickRevive(ServerPlayer actor) {
         Revive r = REVIVES.get(actor.getUUID());
         if (r == null) return;
-        ServerPlayer target = actor.server.getPlayerList().getPlayer(r.target);
+        LivingEntity target = actor.serverLevel().getEntity(r.target) instanceof LivingEntity l ? l : null;
         // Holding the use button repeats the interaction every 4 ticks.
         if (target == null || actor.level().getGameTime() - r.lastClick > 6 || State.restrained(actor)
                 || target.level() != actor.level() || actor.distanceToSqr(target) > 16

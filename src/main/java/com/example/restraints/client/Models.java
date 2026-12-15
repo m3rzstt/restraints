@@ -30,6 +30,8 @@ final class Models {
     static final ModelPart RIGHT_CUFF = ring(-1F, 7.4F, 1.3F);
     static final ModelPart LEFT_CUFF = ring(1F, 7.4F, 1.3F);
     static final ModelPart ANKLE = ring(0F, 8.6F, 1.6F);
+    static final ModelPart VILLAGER_RIGHT_CUFF = ring(-6F, 3F, 1.2F);
+    static final ModelPart VILLAGER_LEFT_CUFF = ring(6F, 3F, 1.2F);
     /** Three crossed boxes give a rounded ball, centred on the origin. */
     static final ModelPart BALL = boxes(
             new float[]{-3.6F, -2.6F, -2.6F, 7.2F, 5.2F, 5.2F},
@@ -65,10 +67,6 @@ final class Models {
 
     /** Alternating links from a to b, both in the pose's block coordinates. */
     static void chain(PoseStack pose, MultiBufferSource buffers, int light, Vector3f a, Vector3f b) {
-        chain(pose, buffers, light, a, b, STEEL);
-    }
-
-    static void chain(PoseStack pose, MultiBufferSource buffers, int light, Vector3f a, Vector3f b, ResourceLocation texture) {
         Vector3f dir = new Vector3f(b).sub(a);
         float length = dir.length();
         if (length < 0.01F) return;
@@ -80,7 +78,7 @@ final class Models {
             pose.translate(p.x, p.y, p.z);
             pose.mulPose(turn);
             if (i % 2 == 1) pose.mulPose(Axis.ZP.rotationDegrees(90));
-            draw(pose, buffers, light, LINK_FLAT, texture);
+            draw(pose, buffers, light, LINK_FLAT, STEEL);
             pose.popPose();
         }
     }

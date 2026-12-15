@@ -12,6 +12,6 @@ public final class ClientHooks {
     }
 
     public static void openCuff(Net.OpenCuff p) {
-        Minecraft.getInstance().setScreen(new CuffScreen(p.target()));
+        Minecraft.getInstance().setScreen(new CuffScreen(p.target(), p.self()));
     }
 }

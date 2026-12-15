@@ -13,6 +13,19 @@
   "restraints.hint": "Пробел или ЛКМ в зелёной зоне",
   "restraints.wrong_key": "Этот ключ не подходит",
   "restraints.key_for": "Привязан к игроку: %s",
-  "restraints.search": "Обыск: %s",
-  "itemGroup.restraints.items": "Средства удержания"
+  "restraints.search": "Обыск",
+  "restraints.tab": "Наручники",
+  "restraints.sit": "Посадить",
+  "restraints.stand": "Высадить",
+  "restraints.no_seat": "Рядом нет свободного места",
+  "restraints.revive_villager": "Поднять жителя",
+  "restraints.self0": "Освободите левую руку",
+  "restraints.self1": "Освободите правую руку",
+  "restraints.self2": "Откройте замок",
+  "restraints.book.handcuffs": "Наручники\n\nЖ _ Ж\nЖ Ц Ж\n_ Ж _\n\nЖ: железный слиток\nЦ: цепь\n_: пусто",
+  "restraints.book.tape": "Скотч (8 шт.)\n\nБ Б Б\nБ С Б\nБ Б Б\n\nБ: бумага\nС: слизь",
+  "restraints.book.bag": "Мешок\n\nН К Н\nК _ К\nК К К\n\nН: нить\nК: кожа",
+  "restraints.book.shackles": "Кандалы с ядром\n\nЦ _ _\n_ Ц _\n_ Ж Ж\n\nЦ: цепь\nЖ: железный блок",
+  "restraints.book.key": "Ключ\n\nНе крафтится. Появляется, когда вы надеваете наручники, и подходит только к этому игроку или жителю.",
+  "entity.restraints.seat": "Seat"
 }
