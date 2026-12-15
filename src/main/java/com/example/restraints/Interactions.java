@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -22,13 +21,11 @@ import java.util.UUID;
 
 public final class Interactions {
     private static final int REVIVE_TICKS = 100;
-    private static final int FINISH_TICKS = 60;
 
     private static final class Revive {
         UUID target;
         long lastClick;
         int progress;
-        boolean kill;
     }
 
     private record Cuffing(UUID target, long start) {}
@@ -51,9 +48,7 @@ public final class Interactions {
         boolean removable = Leads.attached(target)
                 || (f & (State.BAGGED | State.TAPED | State.SHACKLED)) != 0;
 
-        if (downed && actor.isShiftKeyDown() && weapon(stack)) {
-            if (actor instanceof ServerPlayer a) channel(a, target, true);
-        } else if (stack.is(Restraints.KEY.get()) && cuffed) {
+        if (stack.is(Restraints.KEY.get()) && cuffed) {
             if (actor instanceof ServerPlayer a) {
                 if (target.getUUID().equals(boundTo(stack))) {
                     stack.shrink(1);
@@ -82,7 +77,7 @@ public final class Interactions {
         } else if (stack.isEmpty() && cuffed && actor.isShiftKeyDown()) {
             if (actor instanceof ServerPlayer a && !held(a)) SearchMenu.open(a, target);
         } else if (stack.isEmpty() && downed && !actor.isShiftKeyDown()) {
-            if (actor instanceof ServerPlayer a) channel(a, target, false);
+            if (actor instanceof ServerPlayer a) channel(a, target);
         } else if (stack.isEmpty() && cuffed && removable) {
             if (actor instanceof ServerPlayer a && !held(a)) removeOne(a, target);
         } else {
@@ -91,17 +86,12 @@ public final class Interactions {
         return true;
     }
 
-    private static boolean weapon(ItemStack stack) {
-        return stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES);
-    }
-
-    /** Starts or keeps up a held action: reviving or finishing off. */
-    private static void channel(ServerPlayer actor, LivingEntity target, boolean kill) {
+    /** Starts or keeps up the held revive. */
+    private static void channel(ServerPlayer actor, LivingEntity target) {
         held(actor);
         Revive r = REVIVES.computeIfAbsent(actor.getUUID(), k -> new Revive());
-        if (!target.getUUID().equals(r.target) || r.kill != kill) {
+        if (!target.getUUID().equals(r.target)) {
             r.target = target.getUUID();
-            r.kill = kill;
             r.progress = 0;
         }
         r.lastClick = actor.level().getGameTime();
@@ -204,27 +194,17 @@ public final class Interactions {
         if (r == null) return;
         LivingEntity target = actor.serverLevel().getEntity(r.target) instanceof LivingEntity l ? l : null;
         // Holding the use button repeats the interaction every 4 ticks.
-        ItemStack held = actor.getMainHandItem();
         if (target == null || actor.level().getGameTime() - r.lastClick > 6 || State.restrained(actor)
                 || target.level() != actor.level() || actor.distanceToSqr(target) > 16
-                || !(r.kill ? weapon(held) && actor.isShiftKeyDown() : held.isEmpty())
-                || !State.has(target, State.DOWNED)) {
+                || !actor.getMainHandItem().isEmpty() || !State.has(target, State.DOWNED)) {
             REVIVES.remove(actor.getUUID());
             return;
         }
         r.progress++;
-        int needed = r.kill ? FINISH_TICKS : REVIVE_TICKS;
-        actor.displayClientMessage(Component.translatable(r.kill ? "restraints.finishing" : "restraints.reviving",
-                r.progress * 100 / needed), true);
-        if (r.progress < needed) return;
+        actor.displayClientMessage(Component.translatable("restraints.reviving", r.progress * 100 / REVIVE_TICKS), true);
+        if (r.progress < REVIVE_TICKS) return;
         REVIVES.remove(actor.getUUID());
-        if (r.kill) {
-            ServerEvents.FINISHING.add(target.getUUID());
-            target.hurt(actor.damageSources().playerAttack(actor), Float.MAX_VALUE);
-            ServerEvents.FINISHING.remove(target.getUUID());
-        } else {
-            target.setHealth(6); // three hearts
-            State.set(target, State.DOWNED, false);
-        }
+        target.setHealth(6); // three hearts
+        State.set(target, State.DOWNED, false);
     }
 }

@@ -3,7 +3,10 @@ package com.example.restraints;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.server.network.Filterable;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -36,6 +39,7 @@ public class Restraints {
     public static final DeferredItem<Item> TAPE = item("tape", 16);
     public static final DeferredItem<Item> BAG = item("bag", 1);
     public static final DeferredItem<Item> SHACKLES = item("shackles", 1);
+    public static final DeferredItem<Item> WHIP = ITEMS.registerSimpleItem("whip", new Item.Properties().durability(250));
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, ID);
@@ -48,6 +52,10 @@ public class Restraints {
     /** Fence a prisoner is tied to. */
     public static final Supplier<AttachmentType<Long>> ANCHOR = ATTACHMENTS.register("anchor",
             () -> AttachmentType.builder(() -> 0L).serialize(Codec.LONG).build());
+
+    private static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, ID);
+    public static final Holder<MobEffect> FEAR = EFFECTS.register("fear",
+            () -> new MobEffect(MobEffectCategory.HARMFUL, 0x4A1A5A) {});
 
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
     public static final Supplier<EntityType<Seat>> SEAT = ENTITIES.register("seat",
@@ -64,14 +72,14 @@ public class Restraints {
                 .title(Component.translatable("restraints.tab"))
                 .icon(() -> new ItemStack(HANDCUFFS.get()))
                 .displayItems((params, out) -> {
-                    Stream.of(HANDCUFFS, TAPE, BAG, SHACKLES).forEach(i -> out.accept(i.get()));
+                    Stream.of(HANDCUFFS, TAPE, BAG, SHACKLES, WHIP).forEach(i -> out.accept(i.get()));
                     out.accept(recipeBook());
                 })
                 .build());
     }
 
     private static ItemStack recipeBook() {
-        List<Filterable<Component>> pages = Stream.of("handcuffs", "tape", "bag", "shackles", "key")
+        List<Filterable<Component>> pages = Stream.of("handcuffs", "tape", "bag", "shackles", "whip", "key")
                 .map(n -> Filterable.passThrough((Component) Component.translatable("restraints.book." + n)))
                 .toList();
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
@@ -87,6 +95,7 @@ public class Restraints {
     public Restraints(IEventBus bus) {
         ITEMS.register(bus);
         ATTACHMENTS.register(bus);
+        EFFECTS.register(bus);
         ENTITIES.register(bus);
         MENUS.register(bus);
         TABS.register(bus);

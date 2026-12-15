@@ -30,10 +30,12 @@
   "entity.restraints.seat": "Seat",
   "restraints.chain_first": "First picked. Sneak-use the lead on the second",
   "restraints.chain_fail": "Cannot attach like that",
-  "restraints.finishing": "Finishing off: %s%%",
   "restraints.timer": "Death in %s s",
   "restraints.sleep": "Sleep",
   "restraints.wake": "Wake up",
   "restraints.no_bed": "No free bed nearby",
-  "restraints.goods": "Free goods"
+  "restraints.goods": "Free goods",
+  "item.restraints.whip": "Whip",
+  "effect.restraints.fear": "Fear",
+  "restraints.book.whip": "Whip\n\n_ S S\n_ T S\nT _ _\n\nS: string\nT: stick\n\nHitting a cuffed target: Haste II and fear for 3 seconds."
 }

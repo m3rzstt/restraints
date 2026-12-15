@@ -99,6 +99,27 @@ public final class ClientEvents {
         }
     }
 
+    /** Fear: the view trembles and the edges of the screen darken. */
+    @SubscribeEvent
+    static void fearShake(ViewportEvent.ComputeCameraAngles e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !mc.player.hasEffect(Restraints.FEAR)) return;
+        float t = mc.player.tickCount + (float) e.getPartialTick();
+        e.setRoll(e.getRoll() + (float) Math.sin(t * 2.3F) * 2.5F);
+        e.setPitch(e.getPitch() + (float) Math.sin(t * 3.1F) * 0.8F);
+    }
+
+    @SubscribeEvent
+    static void fearTint(RenderGuiEvent.Post e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !mc.player.hasEffect(Restraints.FEAR)) return;
+        GuiGraphics g = e.getGuiGraphics();
+        int w = g.guiWidth(), h = g.guiHeight();
+        g.fill(0, 0, w, h, 0x28200010);
+        g.fillGradient(0, 0, w, h / 4, 0xA0200010, 0x00200010);
+        g.fillGradient(0, h - h / 4, w, h, 0x00200010, 0xA0200010);
+    }
+
     @SubscribeEvent
     static void prompt(RenderGuiEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();

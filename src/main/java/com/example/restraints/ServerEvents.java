@@ -3,7 +3,12 @@ package com.example.restraints;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.InteractionResult;
@@ -38,7 +43,6 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -48,9 +52,6 @@ import java.util.stream.Stream;
 public final class ServerEvents {
     private static final ResourceLocation LOCK = ResourceLocation.fromNamespaceAndPath(Restraints.ID, "downed");
     private static final Set<String> SPEECH = Set.of("msg", "tell", "w", "me", "say", "teammsg", "tm");
-
-    /** Targets being finished off right now, whose damage must get through. */
-    static final Set<UUID> FINISHING = new HashSet<>();
 
     // ---- downed state ----
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -73,12 +74,17 @@ public final class ServerEvents {
         State.refresh(e);
     }
 
+    /** A knocked down body takes no damage, except a plain hit from a free player, which finishes it. */
     @SubscribeEvent
     static void damage(LivingIncomingDamageEvent event) {
         LivingEntity e = event.getEntity();
-        if (!e.level().isClientSide && State.supports(e) && State.has(e, State.DOWNED)
-                && !FINISHING.contains(e.getUUID())
-                && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) event.setCanceled(true);
+        if (e.level().isClientSide || !State.supports(e) || !State.has(e, State.DOWNED)
+                || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        if (event.getSource().getDirectEntity() instanceof Player attacker && !State.restrained(attacker)) {
+            event.setAmount(Float.MAX_VALUE);
+        } else {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent
@@ -212,7 +218,27 @@ public final class ServerEvents {
 
     @SubscribeEvent
     static void attack(AttackEntityEvent e) {
-        if (State.restrained(e.getEntity())) e.setCanceled(true);
+        Player actor = e.getEntity();
+        if (State.restrained(actor)) {
+            e.setCanceled(true);
+        } else if (e.getTarget() instanceof LivingEntity t && State.supports(t) && State.has(t, State.CUFFED)
+                && actor.getMainHandItem().is(Restraints.WHIP.get())) {
+            e.setCanceled(true);
+            if (actor instanceof ServerPlayer p) lash(p, t);
+        }
+    }
+
+    /** The whip hurries a prisoner along: Haste II and fear for three seconds. */
+    private static void lash(ServerPlayer actor, LivingEntity victim) {
+        ItemStack whip = actor.getMainHandItem();
+        if (actor.getCooldowns().isOnCooldown(whip.getItem())) return;
+        actor.getCooldowns().addCooldown(whip.getItem(), 10);
+        victim.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 60, 1, false, true, true));
+        victim.addEffect(new MobEffectInstance(Restraints.FEAR, 60, 0, false, true, true));
+        ((ServerLevel) victim.level()).sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + victim.getBbHeight() * 0.6,
+                victim.getZ(), 8, 0.25, 0.3, 0.25, 0.1);
+        victim.level().playSound(null, victim.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1F, 0.7F);
+        whip.hurtAndBreak(1, actor, EquipmentSlot.MAINHAND);
     }
 
     @SubscribeEvent
@@ -287,7 +313,7 @@ public final class ServerEvents {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         Seats.ALLOWED.remove(p.getUUID());
         State.refresh(p);
-        List<ResourceLocation> recipes = Stream.of("handcuffs", "tape", "bag", "shackles")
+        List<ResourceLocation> recipes = Stream.of("handcuffs", "tape", "bag", "shackles", "whip")
                 .map(n -> ResourceLocation.fromNamespaceAndPath(Restraints.ID, n)).toList();
         p.awardRecipesByKey(recipes);
     }

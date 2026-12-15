@@ -30,10 +30,12 @@
   "entity.restraints.seat": "Seat",
   "restraints.chain_first": "Первый выбран. Shift + ПКМ поводком по второму",
   "restraints.chain_fail": "Так прицепить нельзя",
-  "restraints.finishing": "Добивание: %s%%",
   "restraints.timer": "До смерти: %s с",
   "restraints.sleep": "Уложить",
   "restraints.wake": "Разбудить",
   "restraints.no_bed": "Рядом нет свободной кровати",
-  "restraints.goods": "Бесплатные товары"
+  "restraints.goods": "Бесплатные товары",
+  "item.restraints.whip": "Хлыст",
+  "effect.restraints.fear": "Страх",
+  "restraints.book.whip": "Хлыст\n\n_ Н Н\n_ П Н\nП _ _\n\nН: нить\nП: палка\n\nУдар по закованному: Спешка II и страх на 3 секунды."
 }
