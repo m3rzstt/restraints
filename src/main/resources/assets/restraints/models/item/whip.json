@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "restraints:item/whip"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "restraints:lash": 1
+      },
+      "model": "restraints:item/whip_straight"
+    }
+  ]
+}
